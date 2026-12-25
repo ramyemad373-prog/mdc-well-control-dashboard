@@ -162,7 +162,7 @@
       <label class="full">2027 Status<select id="eq_status"><option>Scheduled 2027</option><option>In Progress</option><option>Target Achieved</option><option>Delayed</option></select></label>
       <div class="full" style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
         <button type="button" class="chip" onclick="closeM('eqM')">Cancel</button>
-        <button class="btn">Save</button>
+        <button type="submit" class="btn">Save</button>
       </div>
     </form>
   </div>
@@ -174,7 +174,7 @@
       <label>Annual Budget *<input id="bg_amt" required type="number" step="0.01" placeholder="250000" /></label>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button type="button" class="chip" onclick="closeM('budgetM')">Cancel</button>
-        <button class="btn">Save</button>
+        <button type="submit" class="btn">Save</button>
       </div>
     </form>
   </div>
@@ -185,7 +185,7 @@
       <label>Target Units<input id="tg_units" required type="number" min="1" value="25" /></label>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button type="button" class="chip" onclick="closeM('targetM')">Cancel</button>
-        <button class="btn">Save</button>
+        <button type="submit" class="btn">Save</button>
       </div>
     </form>
   </div>
@@ -213,10 +213,10 @@
 
     function addFiveYears(dateStr){
       if(!dateStr)return '';
-      const d=new Date(dateStr+'T00:00:00');
-      if(Number.isNaN(d.getTime()))return '';
-      d.setFullYear(d.getFullYear()+5);
-      return d.toISOString().slice(0,10);
+      const [y,m,d]=dateStr.split('-').map(Number);
+      if(!y||!m||!d)return '';
+      const dt=new Date(Date.UTC(y+5,m-1,d));
+      return dt.toISOString().slice(0,10);
     }
     function previewDue(){eq_due_preview.value=addFiveYears(eq_ovh.value)}
 
@@ -335,16 +335,27 @@
 
     async function saveEq(e){
       e.preventDefault();if(!eq_rig.value)return alert('Add a Rig Budget first');
-      const ovh=eq_ovh.value||null;
-      const p={
-        equipment_name:eq_name.value.trim(),rig_name:eq_rig.value,location_type:eq_loc.value,
-        serial_number:eq_serial.value.trim()||null,asset_tag:eq_asset.value.trim()||null,
-        project_start_date:eq_start.value||null,dispatched_to_yard_date:eq_disp.value||null,received_date:eq_recv.value||null,
-        last_overhaul_date:ovh,overhaul_due_date:addFiveYears(ovh)||null,
-        cost_amount:Number(eq_cost.value||0),target_2027_status:eq_status.value
-      };
-      const res=eq_id.value?await sb.from('equipment_tracker').update(p).eq('id',eq_id.value):await sb.from('equipment_tracker').insert(p);
-      if(res.error)return alert(res.error.message);closeM('eqM');loadAll();
+      const btn=e.submitter||e.target.querySelector('button[type="submit"]');
+      if(btn){btn.disabled=true;btn.textContent='Saving...';}
+      try{
+        const ovh=eq_ovh.value||null;
+        const p={
+          equipment_name:eq_name.value.trim(),rig_name:eq_rig.value,location_type:eq_loc.value,
+          serial_number:eq_serial.value.trim()||null,asset_tag:eq_asset.value.trim()||null,
+          project_start_date:eq_start.value||null,dispatched_to_yard_date:eq_disp.value||null,received_date:eq_recv.value||null,
+          last_overhaul_date:ovh,
+          cost_amount:Number(eq_cost.value||0),target_2027_status:eq_status.value
+        };
+        const res=eq_id.value
+          ?await sb.from('equipment_tracker').update(p).eq('id',eq_id.value)
+          :await sb.from('equipment_tracker').insert(p);
+        if(res.error)throw res.error;
+        closeM('eqM');await loadAll();
+      }catch(err){
+        alert('Save failed: '+(err.message||err));
+      }finally{
+        if(btn){btn.disabled=false;btn.textContent='Save';}
+      }
     }
     async function delEq(id){if(!confirm('Delete record?'))return;const res=await sb.from('equipment_tracker').delete().eq('id',id);if(res.error)return alert(res.error.message);loadAll()}
     async function saveBudget(e){e.preventDefault();const res=await sb.from('rigs_budget').upsert({rig_name:bg_rig.value.trim(),annual_budget:Number(bg_amt.value||0)},{onConflict:'rig_name'});if(res.error)return alert(res.error.message);closeM('budgetM');loadAll()}
