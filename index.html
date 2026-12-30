@@ -19,7 +19,7 @@
     .badge.ok{background:#dcfce7;color:#166534}
     .badge.err{background:#fee2e2;color:#991b1b}
     main{flex:1;background:#f1f4f9;color:#1e293b;padding:20px;overflow:auto}
-    .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:12px}
+    .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-top:12px}
     .sum-card{cursor:pointer;transition:transform .12s,box-shadow .12s}
     .sum-card:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.08)}
     .sum-card.active-filter{outline:2px solid #0f172a}
@@ -33,6 +33,7 @@
     .chip.active{background:#0f172a;color:#fff;border-color:#0f172a}
     .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700}
     .pill-ok{background:#dcfce7;color:#166534}
+    .pill-info{background:#e0f2fe;color:#0369a1}
     .pill-warn{background:#fef3c7;color:#92400e}
     .pill-exp{background:#fee2e2;color:#991b1b}
     .bar{height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:6px}
@@ -84,6 +85,11 @@
           <div style="font-size:11px;color:#0f766e;font-weight:700">Valid (5Y)</div>
           <div id="sumValid" style="font-size:22px;font-weight:800;color:#0f172a;margin-top:4px">0 <span style="font-size:13px;color:#0d9488">(0%)</span></div>
           <div class="bar"><div id="barValid" style="background:#0d9488"></div></div>
+        </div>
+        <div id="cardPreValid" class="card sum-card" style="padding:12px 14px;border-left:4px solid #0284c7" onclick="setStatusFilter('PRE_VALID')">
+          <div style="font-size:11px;color:#0369a1;font-weight:700">Pre-2027 Valid</div>
+          <div id="sumPreValid" style="font-size:22px;font-weight:800;color:#0f172a;margin-top:4px">0 <span style="font-size:13px;color:#0284c7">(0%)</span></div>
+          <div class="bar"><div id="barPreValid" style="background:#0284c7"></div></div>
         </div>
         <div id="cardActive" class="card sum-card" style="padding:12px 14px;border-left:4px solid #2563eb" onclick="setStatusFilter('ACTIVE')">
           <div style="font-size:11px;color:#1d4ed8;font-weight:700">Active / In Progress</div>
@@ -166,7 +172,15 @@
       <label>Project Start<input id="eq_start" type="date" /></label>
       <label>Dispatched (2027 = Auto Achieved)<input id="eq_disp" type="date" onchange="onDispatchChange()" /></label>
       <label>Received<input id="eq_recv" type="date" /></label>
-      <label class="full">2027 Status<select id="eq_status"><option>Scheduled 2027</option><option>In Progress</option><option>Target Achieved</option><option>Delayed</option></select></label>
+      <label class="full">2027 Status
+        <select id="eq_status">
+          <option>Scheduled 2027</option>
+          <option>In Progress</option>
+          <option>Already Valid (Pre-2027)</option>
+          <option>Target Achieved</option>
+          <option>Delayed</option>
+        </select>
+      </label>
       <div class="full" style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
         <button type="button" class="chip" onclick="closeM('eqM')">Cancel</button>
         <button type="submit" class="btn">Save</button>
@@ -206,7 +220,8 @@
     const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const money=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0});
     const isDispatch2027=d=>String(d||'').startsWith('2027-');
-    const isAchieved2027=x=>x.target_2027_status==='Target Achieved'||isDispatch2027(x.dispatched_to_yard_date);
+    const isPreValid=x=>x.target_2027_status==='Already Valid (Pre-2027)';
+    const isAchieved2027=x=>!isPreValid(x)&&(isDispatch2027(x.dispatched_to_yard_date)||x.target_2027_status==='Target Achieved');
 
     function getDueDate(x){
       return x.overhaul_due_date||addFiveYears(x.last_overhaul_date);
@@ -233,6 +248,7 @@
       activeStatus=st;
       cardAll.classList.toggle('active-filter',st==='ALL');
       cardValid.classList.toggle('active-filter',st==='VALID');
+      cardPreValid.classList.toggle('active-filter',st==='PRE_VALID');
       cardActive.classList.toggle('active-filter',st==='ACTIVE');
       cardDone.classList.toggle('active-filter',st==='DONE');
       cardDelayed.classList.toggle('active-filter',st==='DELAYED');
@@ -241,7 +257,7 @@
     const resetFilters=()=>{activeRig='ALL';activeStatus='ALL';document.getElementById('q').value='';setStatusFilter('ALL');renderFilters();renderOverview();};
 
     function onDispatchChange(){
-      if(isDispatch2027(eq_disp.value)&&eq_status.value!=='Delayed'){
+      if(isDispatch2027(eq_disp.value)&&eq_status.value!=='Delayed'&&eq_status.value!=='Already Valid (Pre-2027)'){
         eq_status.value='Target Achieved';
       }
     }
@@ -301,18 +317,21 @@
       const uniqueRows=uniqueEquipment(baseRows);
       const total=uniqueRows.length;
       const valid=uniqueRows.filter(isValid5Y).length;
+      const preValid=uniqueRows.filter(isPreValid).length;
       const done=uniqueRows.filter(isAchieved2027).length;
-      const delayed=uniqueRows.filter(x=>!isAchieved2027(x)&&x.target_2027_status==='Delayed').length;
-      const active=uniqueRows.filter(x=>!isAchieved2027(x)&&x.target_2027_status!=='Delayed').length;
+      const delayed=uniqueRows.filter(x=>!isAchieved2027(x)&&!isPreValid(x)&&x.target_2027_status==='Delayed').length;
+      const active=uniqueRows.filter(x=>!isAchieved2027(x)&&!isPreValid(x)&&x.target_2027_status!=='Delayed').length;
       const pct=n=>total?Math.round((n/total)*100):0;
 
       sumTotal.textContent=total;
       sumValid.innerHTML=`${valid} <span style="font-size:13px;color:#0d9488">(${pct(valid)}%)</span>`;
+      sumPreValid.innerHTML=`${preValid} <span style="font-size:13px;color:#0284c7">(${pct(preValid)}%)</span>`;
       sumActive.innerHTML=`${active} <span style="font-size:13px;color:#2563eb">(${pct(active)}%)</span>`;
       sumDone.innerHTML=`${done} <span style="font-size:13px;color:#16a34a">(${pct(done)}%)</span>`;
       sumDelayed.innerHTML=`${delayed} <span style="font-size:13px;color:#dc2626">(${pct(delayed)}%)</span>`;
 
       barValid.style.width=pct(valid)+'%';
+      barPreValid.style.width=pct(preValid)+'%';
       barActive.style.width=pct(active)+'%';
       barDone.style.width=pct(done)+'%';
       barDelayed.style.width=pct(delayed)+'%';
@@ -325,17 +344,20 @@
 
       const rows=baseRows.filter(x=>{
         if(activeStatus==='VALID')return isValid5Y(x);
-        if(activeStatus==='ACTIVE')return !isAchieved2027(x)&&x.target_2027_status!=='Delayed';
+        if(activeStatus==='PRE_VALID')return isPreValid(x);
+        if(activeStatus==='ACTIVE')return !isAchieved2027(x)&&!isPreValid(x)&&x.target_2027_status!=='Delayed';
         if(activeStatus==='DONE')return isAchieved2027(x);
-        if(activeStatus==='DELAYED')return !isAchieved2027(x)&&x.target_2027_status==='Delayed';
+        if(activeStatus==='DELAYED')return !isAchieved2027(x)&&!isPreValid(x)&&x.target_2027_status==='Delayed';
         return true;
       });
 
       tbody.innerHTML=rows.length?rows.map(x=>{
         const due=getDueDate(x);
         const al=overhaulAlert(due);
+        const preValid=isPreValid(x);
         const achieved=isAchieved2027(x);
-        const statusLabel=achieved?'Target Achieved (2027)':(x.target_2027_status||'Scheduled 2027');
+        const statusLabel=preValid?'Already Valid (Pre-2027)':achieved?'Target Achieved (2027)':(x.target_2027_status||'Scheduled 2027');
+        const pillCls=preValid?'pill pill-info':achieved?'pill pill-ok':'';
         return `<tr>
           <td><b>${esc(x.rig_name)}</b><div style="font-size:10px;color:#64748b">${esc(x.location_type||'')}</div></td>
           <td><b>${esc(x.equipment_name)}</b></td>
@@ -346,7 +368,7 @@
           <td>${esc(x.last_overhaul_date||'—')}</td>
           <td><b>${esc(due||'—')}</b></td>
           <td>${al.cls?`<span class="${al.cls}">${esc(al.label)}</span>`:'—'}</td>
-          <td>${achieved?`<span class="pill pill-ok">${esc(statusLabel)}</span>`:esc(statusLabel)}</td>
+          <td>${pillCls?`<span class="${pillCls}">${esc(statusLabel)}</span>`:esc(statusLabel)}</td>
           <td>${money(x.cost_amount)}</td>
           <td style="white-space:nowrap"><button class="chip" onclick="editEq('${esc(x.id)}')">Edit</button> <button class="chip" onclick="delEq('${esc(x.id)}')">Del</button></td>
         </tr>`;
@@ -369,7 +391,13 @@
       eq_ovh.value=x.last_overhaul_date||'';
       previewDue();
       eq_cost.value=x.cost_amount||0;
-      eq_status.value=isDispatch2027(x.dispatched_to_yard_date)&&x.target_2027_status!=='Delayed'?'Target Achieved':(x.target_2027_status||'Scheduled 2027');
+      if(isPreValid(x)){
+        eq_status.value='Already Valid (Pre-2027)';
+      }else if(isDispatch2027(x.dispatched_to_yard_date)&&x.target_2027_status!=='Delayed'){
+        eq_status.value='Target Achieved';
+      }else{
+        eq_status.value=x.target_2027_status||'Scheduled 2027';
+      }
       document.getElementById('eqM').classList.add('open');
     }
 
@@ -417,7 +445,10 @@
       try{
         const ovh=eq_ovh.value||null;
         const disp=eq_disp.value||null;
-        const finalStatus=isDispatch2027(disp)&&eq_status.value!=='Delayed'?'Target Achieved':eq_status.value;
+        let finalStatus=eq_status.value;
+        if(finalStatus!=='Already Valid (Pre-2027)'&&isDispatch2027(disp)&&finalStatus!=='Delayed'){
+          finalStatus='Target Achieved';
+        }
         const p={
           equipment_name:eq_name.value.trim(),
           rig_name:eq_rig.value,
