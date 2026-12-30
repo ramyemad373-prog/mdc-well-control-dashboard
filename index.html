@@ -26,7 +26,7 @@
     .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px;margin-top:14px}
     .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px}
     .table-wrap{overflow:auto}
-    table{width:100%;border-collapse:collapse;font-size:12px;min-width:980px}
+    table{width:100%;border-collapse:collapse;font-size:12px;min-width:1080px}
     th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
     .filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
     .chip{padding:5px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;font-size:11px}
@@ -40,7 +40,7 @@
     .btn{padding:7px 12px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;font-size:12px;font-weight:600}
     .modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.65);align-items:center;justify-content:center;padding:16px;z-index:50}
     .modal.open{display:flex}
-    .modal form{background:#fff;color:#0f172a;padding:18px;border-radius:14px;width:100%;max-width:520px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px}
+    .modal form{background:#fff;color:#0f172a;padding:18px;border-radius:14px;width:100%;max-width:540px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px}
     .modal form .full{grid-column:1/-1}
     .modal label{display:flex;flex-direction:column;gap:4px;font-weight:600;color:#334155}
     .modal input,.modal select{padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-weight:400}
@@ -62,7 +62,7 @@
 
   <div class="main-wrap">
     <header>
-      <input id="q" oninput="renderTable()" placeholder="Search rig, equipment, serial, asset tag, status..." />
+      <input id="q" oninput="renderTable()" placeholder="Search rig, equipment, serial, asset, invoice, status..." />
       <div style="display:flex;gap:8px;align-items:center">
         <span id="badge" class="badge">Connecting...</span>
         <button class="btn" onclick="loadAll()">Refresh</button>
@@ -78,7 +78,7 @@
         <div id="cardAll" class="card sum-card active-filter" style="padding:12px 14px" onclick="setStatusFilter('ALL')">
           <div style="font-size:11px;color:#64748b;font-weight:700">Total Equipment</div>
           <div id="sumTotal" style="font-size:22px;font-weight:800;color:#0f172a;margin-top:4px">0</div>
-          <div style="font-size:11px;color:#64748b">100% of rig scope</div>
+          <div style="font-size:11px;color:#64748b">Unique rig scope</div>
         </div>
         <div id="cardActive" class="card sum-card" style="padding:12px 14px;border-left:4px solid #2563eb" onclick="setStatusFilter('ACTIVE')">
           <div style="font-size:11px;color:#1d4ed8;font-weight:700">Active / In Progress</div>
@@ -100,7 +100,7 @@
       <div class="grid">
         <section class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
-            <strong>Equipment Tracking (Serial, Asset, Overhaul 5Y)</strong>
+            <strong>Equipment Tracking (Serial, Asset, Invoice, Overhaul 5Y)</strong>
             <button class="btn" onclick="openM('eqM')">+ Add Equipment</button>
           </div>
           <div class="table-wrap">
@@ -111,10 +111,10 @@
                   <th>Equipment</th>
                   <th>Serial #</th>
                   <th>Asset #</th>
+                  <th>Invoice #</th>
                   <th>Last Overhaul</th>
                   <th>Due (5Y Auto)</th>
                   <th>Alert (3M)</th>
-                  <th>Turnaround</th>
                   <th>Status</th>
                   <th>Cost</th>
                   <th>Actions</th>
@@ -128,8 +128,8 @@
         <aside style="display:flex;flex-direction:column;gap:14px">
           <div class="card">
             <strong>Annual 2027 Overview</strong>
-            <div style="margin-top:10px;font-size:12px">Target: <span id="tTxt">0 / 25</span><div class="bar"><div id="tBar"></div></div></div>
-            <div style="margin-top:12px;font-size:12px">Budget: <span id="bTxt">$0 / $0</span><div class="bar"><div id="bBar"></div></div></div>
+            <div style="margin-top:10px;font-size:12px">Target Achieved: <span id="tTxt">0 / 25</span><div class="bar"><div id="tBar"></div></div></div>
+            <div style="margin-top:12px;font-size:12px">Spent (Equipment): <span id="bTxt">$0 / $0</span><div class="bar"><div id="bBar"></div></div></div>
             <div style="margin-top:12px;font-size:12px">At Rigs: <b id="cRigs">0</b> | In Yard: <b id="cYard">0</b> | Awaiting: <b id="cAwait">0</b></div>
             <div style="margin-top:8px;font-size:12px;color:#b45309">Due ≤ 3 Months: <b id="cDue">0</b></div>
             <div style="margin-top:4px;font-size:12px;color:#b91c1c">Overdue / Expired: <b id="cExp">0</b></div>
@@ -146,19 +146,20 @@
 
   <div id="eqM" class="modal">
     <form onsubmit="saveEq(event)">
-      <strong class="full" style="font-size:14px">Add / Edit Equipment</strong>
+      <strong id="eqModalTitle" class="full" style="font-size:14px">Add Equipment</strong>
       <input type="hidden" id="eq_id" />
       <label class="full">Equipment Name *<input id="eq_name" required placeholder="e.g. BOP Stack 13-5/8 10K" /></label>
       <label>Rig *<select id="eq_rig" required></select></label>
       <label>Location<select id="eq_loc"><option>At Rigs</option><option>In Yard</option><option>Awaiting Dispatch</option></select></label>
       <label>Serial Number<input id="eq_serial" placeholder="e.g. SN-88412" /></label>
       <label>Asset Tag<input id="eq_asset" placeholder="e.g. AST-MDC-019" /></label>
+      <label>Invoice #<input id="eq_invoice" placeholder="e.g. INV-2027-0041" /></label>
+      <label>Cost<input id="eq_cost" type="number" step="0.01" value="0" /></label>
       <label>Last Overhaul Date (5Y Auto)<input id="eq_ovh" type="date" oninput="previewDue()" /></label>
       <label>Overhaul Due Date (Preview)<input id="eq_due_preview" type="date" readonly style="background:#f8fafc" /></label>
       <label>Project Start<input id="eq_start" type="date" /></label>
       <label>Dispatched<input id="eq_disp" type="date" /></label>
       <label>Received<input id="eq_recv" type="date" /></label>
-      <label>Cost<input id="eq_cost" type="number" step="0.01" value="0" /></label>
       <label class="full">2027 Status<select id="eq_status"><option>Scheduled 2027</option><option>In Progress</option><option>Target Achieved</option><option>Delayed</option></select></label>
       <div class="full" style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
         <button type="button" class="chip" onclick="closeM('eqM')">Cancel</button>
@@ -198,9 +199,17 @@
     let rigs=[], eqs=[], target={total_target_units:25}, activeRig='ALL', activeStatus='ALL';
     const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const money=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0});
-    const openM=id=>{if(id==='eqM'){eq_id.value='';eq_due_preview.value='';}document.getElementById(id).classList.add('open')};
+    const openM=id=>{
+      if(id==='eqM'){
+        eq_id.value='';
+        eqModalTitle.textContent='Add Equipment';
+        document.querySelector('#eqM form').reset();
+        eq_due_preview.value='';
+      }
+      document.getElementById(id).classList.add('open');
+    };
     const closeM=id=>document.getElementById(id).classList.remove('open');
-    const setRig=r=>{activeRig=r;renderFilters();renderTable()};
+    const setRig=r=>{activeRig=r;renderFilters();renderTable();renderOverview();};
     const setStatusFilter=st=>{
       activeStatus=st;
       cardAll.classList.toggle('active-filter',st==='ALL');
@@ -209,7 +218,7 @@
       cardDelayed.classList.toggle('active-filter',st==='DELAYED');
       renderTable();
     };
-    const resetFilters=()=>{activeRig='ALL';activeStatus='ALL';document.getElementById('q').value='';setStatusFilter('ALL');renderFilters();};
+    const resetFilters=()=>{activeRig='ALL';activeStatus='ALL';document.getElementById('q').value='';setStatusFilter('ALL');renderFilters();renderOverview();};
 
     function addFiveYears(dateStr){
       if(!dateStr)return '';
@@ -227,6 +236,15 @@
       if(diffDays<0)return{label:`Expired (${Math.abs(diffDays)}d)`,cls:'pill pill-exp'};
       if(diffDays<=90)return{label:`Alert (${diffDays}d left)`,cls:'pill pill-warn'};
       return{label:'OK',cls:'pill pill-ok'};
+    }
+
+    function uniqueEquipment(rows){
+      const map=new Map();
+      for(const r of rows){
+        const key=`${r.rig_name||''}|${(r.serial_number||'').trim()}|${(r.asset_tag||'').trim()}|${(r.equipment_name||'').trim()}`;
+        if(!map.has(key))map.set(key,r);
+      }
+      return Array.from(map.values());
     }
 
     async function loadAll(){
@@ -254,10 +272,11 @@
     }
 
     function renderSummary(baseRows){
-      const total=baseRows.length;
-      const active=baseRows.filter(x=>x.target_2027_status==='In Progress'||x.target_2027_status==='Scheduled 2027').length;
-      const done=baseRows.filter(x=>x.target_2027_status==='Target Achieved').length;
-      const delayed=baseRows.filter(x=>x.target_2027_status==='Delayed').length;
+      const uniqueRows=uniqueEquipment(baseRows);
+      const total=uniqueRows.length;
+      const active=uniqueRows.filter(x=>x.target_2027_status==='In Progress'||x.target_2027_status==='Scheduled 2027').length;
+      const done=uniqueRows.filter(x=>x.target_2027_status==='Target Achieved').length;
+      const delayed=uniqueRows.filter(x=>x.target_2027_status==='Delayed').length;
       const pct=n=>total?Math.round((n/total)*100):0;
 
       sumTotal.textContent=total;
@@ -272,7 +291,7 @@
 
     function renderTable(){
       const q=(document.getElementById('q').value||'').toLowerCase();
-      const baseRows=eqs.filter(x=>(activeRig==='ALL'||x.rig_name===activeRig)&&(!q||`${x.rig_name} ${x.equipment_name} ${x.serial_number||''} ${x.asset_tag||''} ${x.target_2027_status}`.toLowerCase().includes(q)));
+      const baseRows=eqs.filter(x=>(activeRig==='ALL'||x.rig_name===activeRig)&&(!q||`${x.rig_name} ${x.equipment_name} ${x.serial_number||''} ${x.asset_tag||''} ${x.invoice_number||''} ${x.target_2027_status}`.toLowerCase().includes(q)));
       renderSummary(baseRows);
 
       const rows=baseRows.filter(x=>{
@@ -290,10 +309,10 @@
           <td><b>${esc(x.equipment_name)}</b></td>
           <td>${esc(x.serial_number||'—')}</td>
           <td>${esc(x.asset_tag||'—')}</td>
+          <td>${esc(x.invoice_number||'—')}</td>
           <td>${esc(x.last_overhaul_date||'—')}</td>
           <td><b>${esc(due||'—')}</b></td>
           <td>${al.cls?`<span class="${al.cls}">${esc(al.label)}</span>`:'—'}</td>
-          <td>${x.turnaround_days!=null?esc(x.turnaround_days)+'d':'—'}</td>
           <td>${esc(x.target_2027_status)}</td>
           <td>${money(x.cost_amount)}</td>
           <td style="white-space:nowrap"><button class="chip" onclick="editEq('${esc(x.id)}')">Edit</button> <button class="chip" onclick="delEq('${esc(x.id)}')">Del</button></td>
@@ -303,26 +322,45 @@
 
     function editEq(id){
       const x=eqs.find(i=>String(i.id)===String(id));if(!x)return;
-      eq_id.value=x.id;eq_name.value=x.equipment_name;eq_rig.value=x.rig_name;eq_loc.value=x.location_type||'At Rigs';
-      eq_serial.value=x.serial_number||'';eq_asset.value=x.asset_tag||'';
-      eq_start.value=x.project_start_date||'';eq_disp.value=x.dispatched_to_yard_date||'';eq_recv.value=x.received_date||'';
-      eq_ovh.value=x.last_overhaul_date||'';previewDue();
-      eq_cost.value=x.cost_amount||0;eq_status.value=x.target_2027_status;openM('eqM');
+      eqModalTitle.textContent='Edit Equipment';
+      eq_id.value=x.id;
+      eq_name.value=x.equipment_name||'';
+      eq_rig.value=x.rig_name||'';
+      eq_loc.value=x.location_type||'At Rigs';
+      eq_serial.value=x.serial_number||'';
+      eq_asset.value=x.asset_tag||'';
+      eq_invoice.value=x.invoice_number||'';
+      eq_start.value=x.project_start_date||'';
+      eq_disp.value=x.dispatched_to_yard_date||'';
+      eq_recv.value=x.received_date||'';
+      eq_ovh.value=x.last_overhaul_date||'';
+      previewDue();
+      eq_cost.value=x.cost_amount||0;
+      eq_status.value=x.target_2027_status||'Scheduled 2027';
+      document.getElementById('eqM').classList.add('open');
     }
 
     function renderOverview(){
-      const done=eqs.filter(x=>x.target_2027_status==='Target Achieved').length;
+      const scopeEqs=activeRig==='ALL'?eqs:eqs.filter(x=>x.rig_name===activeRig);
+      const uniqueScope=uniqueEquipment(scopeEqs);
+      const done=uniqueScope.filter(x=>x.target_2027_status==='Target Achieved').length;
       const tot=Math.max(1,target.total_target_units||25);
-      tTxt.textContent=`${done} / ${tot}`;tBar.style.width=Math.min(100,Math.round(done/tot*100))+'%';
-      const bTot=rigs.reduce((s,r)=>s+Number(r.annual_budget||0),0),bSp=rigs.reduce((s,r)=>s+Number(r.spent_amount||0),0);
-      bTxt.textContent=`${money(bSp)} / ${money(bTot)}`;bBar.style.width=(bTot?Math.min(100,Math.round(bSp/bTot*100)):0)+'%';
-      cRigs.textContent=eqs.filter(x=>x.location_type==='At Rigs').length;
-      cYard.textContent=eqs.filter(x=>x.location_type==='In Yard').length;
-      cAwait.textContent=eqs.filter(x=>x.location_type==='Awaiting Dispatch').length;
+      tTxt.textContent=`${done} / ${tot}`;
+      tBar.style.width=Math.min(100,Math.round(done/tot*100))+'%';
+
+      const scopeRigs=activeRig==='ALL'?rigs:rigs.filter(r=>r.rig_name===activeRig);
+      const bTot=scopeRigs.reduce((s,r)=>s+Number(r.annual_budget||0),0);
+      const bSp=scopeEqs.reduce((s,x)=>s+Number(x.cost_amount||0),0);
+      bTxt.textContent=`${money(bSp)} / ${money(bTot)}`;
+      bBar.style.width=(bTot?Math.min(100,Math.round(bSp/bTot*100)):0)+'%';
+
+      cRigs.textContent=uniqueScope.filter(x=>x.location_type==='At Rigs').length;
+      cYard.textContent=uniqueScope.filter(x=>x.location_type==='In Yard').length;
+      cAwait.textContent=uniqueScope.filter(x=>x.location_type==='Awaiting Dispatch').length;
 
       let due3m=0,exp=0;
       const now=Date.now(),in90=now+90*86400000;
-      eqs.forEach(x=>{
+      uniqueScope.forEach(x=>{
         const due=x.overhaul_due_date||addFiveYears(x.last_overhaul_date);
         if(!due)return;
         const t=new Date(due+'T00:00:00').getTime();
@@ -330,7 +368,13 @@
       });
       cDue.textContent=due3m;cExp.textContent=exp;
 
-      rigList.innerHTML=rigs.map(r=>`<div style="margin-bottom:8px"><b>${esc(r.rig_name)}</b>: ${money(Number(r.annual_budget||0)-Number(r.spent_amount||0))} left<div class="bar"><div style="width:${r.annual_budget?Math.min(100,Math.round(r.spent_amount/r.annual_budget*100)):0}%"></div></div></div>`).join('')||'No rigs yet.';
+      rigList.innerHTML=rigs.map(r=>{
+        const rigSpent=eqs.filter(x=>x.rig_name===r.rig_name).reduce((s,x)=>s+Number(x.cost_amount||0),0);
+        const budget=Number(r.annual_budget||0);
+        const left=budget-rigSpent;
+        const pct=budget?Math.min(100,Math.round(rigSpent/budget*100)):0;
+        return `<div style="margin-bottom:8px"><b>${esc(r.rig_name)}</b>: ${money(left)} left (${money(rigSpent)} / ${money(budget)})<div class="bar"><div style="width:${pct}%"></div></div></div>`;
+      }).join('')||'No rigs yet.';
     }
 
     async function saveEq(e){
@@ -340,16 +384,29 @@
       try{
         const ovh=eq_ovh.value||null;
         const p={
-          equipment_name:eq_name.value.trim(),rig_name:eq_rig.value,location_type:eq_loc.value,
-          serial_number:eq_serial.value.trim()||null,asset_tag:eq_asset.value.trim()||null,
-          project_start_date:eq_start.value||null,dispatched_to_yard_date:eq_disp.value||null,received_date:eq_recv.value||null,
+          equipment_name:eq_name.value.trim(),
+          rig_name:eq_rig.value,
+          location_type:eq_loc.value,
+          serial_number:eq_serial.value.trim()||null,
+          asset_tag:eq_asset.value.trim()||null,
+          invoice_number:eq_invoice.value.trim()||null,
+          project_start_date:eq_start.value||null,
+          dispatched_to_yard_date:eq_disp.value||null,
+          received_date:eq_recv.value||null,
           last_overhaul_date:ovh,
-          cost_amount:Number(eq_cost.value||0),target_2027_status:eq_status.value
+          overhaul_due_date:addFiveYears(ovh)||null,
+          cost_amount:Number(eq_cost.value||0),
+          target_2027_status:eq_status.value
         };
-        const res=eq_id.value
-          ?await sb.from('equipment_tracker').update(p).eq('id',eq_id.value)
-          :await sb.from('equipment_tracker').insert(p);
-        if(res.error)throw res.error;
+        const editingId=eq_id.value;
+        if(editingId){
+          const res=await sb.from('equipment_tracker').update(p).eq('id',editingId).select('id');
+          if(res.error)throw res.error;
+          if(!res.data||res.data.length===0)throw new Error('No row updated (check record ID or Supabase RLS).');
+        }else{
+          const res=await sb.from('equipment_tracker').insert(p).select('id');
+          if(res.error)throw res.error;
+        }
         closeM('eqM');await loadAll();
       }catch(err){
         alert('Save failed: '+(err.message||err));
