@@ -19,14 +19,14 @@
     .badge.ok{background:#dcfce7;color:#166534}
     .badge.err{background:#fee2e2;color:#991b1b}
     main{flex:1;background:#f1f4f9;color:#1e293b;padding:20px;overflow:auto}
-    .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-top:12px}
+    .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:12px}
     .sum-card{cursor:pointer;transition:transform .12s,box-shadow .12s}
     .sum-card:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.08)}
     .sum-card.active-filter{outline:2px solid #0f172a}
     .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px;margin-top:14px}
     .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px}
     .table-wrap{overflow:auto}
-    table{width:100%;border-collapse:collapse;font-size:12px;min-width:1080px}
+    table{width:100%;border-collapse:collapse;font-size:12px;min-width:1120px}
     th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
     .filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
     .chip{padding:5px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;font-size:11px}
@@ -71,7 +71,7 @@
 
     <main>
       <h1 style="margin:0;font-size:22px">Well Control Dashboard - 2027 Targets & Budgets</h1>
-      <div style="font-size:12px;color:#64748b">Modern Drilling Company (الشركة الحديثة للحفر) • 5-Year Overhaul & 3-Month Alert</div>
+      <div style="font-size:12px;color:#64748b">Modern Drilling Company (الشركة الحديثة للحفر) • 5-Year Overhaul & 3-Month Alert • Dispatch 2027 = Auto Achieved</div>
       <div id="filters" class="filters"></div>
 
       <div id="summaryCards" class="summary-grid">
@@ -79,6 +79,11 @@
           <div style="font-size:11px;color:#64748b;font-weight:700">Total Equipment</div>
           <div id="sumTotal" style="font-size:22px;font-weight:800;color:#0f172a;margin-top:4px">0</div>
           <div style="font-size:11px;color:#64748b">Unique rig scope</div>
+        </div>
+        <div id="cardValid" class="card sum-card" style="padding:12px 14px;border-left:4px solid #0d9488" onclick="setStatusFilter('VALID')">
+          <div style="font-size:11px;color:#0f766e;font-weight:700">Valid (5Y)</div>
+          <div id="sumValid" style="font-size:22px;font-weight:800;color:#0f172a;margin-top:4px">0 <span style="font-size:13px;color:#0d9488">(0%)</span></div>
+          <div class="bar"><div id="barValid" style="background:#0d9488"></div></div>
         </div>
         <div id="cardActive" class="card sum-card" style="padding:12px 14px;border-left:4px solid #2563eb" onclick="setStatusFilter('ACTIVE')">
           <div style="font-size:11px;color:#1d4ed8;font-weight:700">Active / In Progress</div>
@@ -100,7 +105,7 @@
       <div class="grid">
         <section class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
-            <strong>Equipment Tracking (Serial, Asset, Invoice, Overhaul 5Y)</strong>
+            <strong>Equipment Tracking (Serial, Asset, Invoice, Dispatch, Overhaul 5Y)</strong>
             <button class="btn" onclick="openM('eqM')">+ Add Equipment</button>
           </div>
           <div class="table-wrap">
@@ -112,6 +117,7 @@
                   <th>Serial #</th>
                   <th>Asset #</th>
                   <th>Invoice #</th>
+                  <th>Dispatch Date</th>
                   <th>Last Overhaul</th>
                   <th>Due (5Y Auto)</th>
                   <th>Alert (3M)</th>
@@ -158,7 +164,7 @@
       <label>Last Overhaul Date (5Y Auto)<input id="eq_ovh" type="date" oninput="previewDue()" /></label>
       <label>Overhaul Due Date (Preview)<input id="eq_due_preview" type="date" readonly style="background:#f8fafc" /></label>
       <label>Project Start<input id="eq_start" type="date" /></label>
-      <label>Dispatched<input id="eq_disp" type="date" /></label>
+      <label>Dispatched (2027 = Auto Achieved)<input id="eq_disp" type="date" onchange="onDispatchChange()" /></label>
       <label>Received<input id="eq_recv" type="date" /></label>
       <label class="full">2027 Status<select id="eq_status"><option>Scheduled 2027</option><option>In Progress</option><option>Target Achieved</option><option>Delayed</option></select></label>
       <div class="full" style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
@@ -199,6 +205,19 @@
     let rigs=[], eqs=[], target={total_target_units:25}, activeRig='ALL', activeStatus='ALL';
     const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const money=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0});
+    const isDispatch2027=d=>String(d||'').startsWith('2027-');
+    const isAchieved2027=x=>x.target_2027_status==='Target Achieved'||isDispatch2027(x.dispatched_to_yard_date);
+
+    function getDueDate(x){
+      return x.overhaul_due_date||addFiveYears(x.last_overhaul_date);
+    }
+    function isValid5Y(x){
+      const due=getDueDate(x);
+      if(!due)return false;
+      const t=new Date(due+'T00:00:00').getTime();
+      return !Number.isNaN(t)&&t>=Date.now();
+    }
+
     const openM=id=>{
       if(id==='eqM'){
         eq_id.value='';
@@ -213,12 +232,19 @@
     const setStatusFilter=st=>{
       activeStatus=st;
       cardAll.classList.toggle('active-filter',st==='ALL');
+      cardValid.classList.toggle('active-filter',st==='VALID');
       cardActive.classList.toggle('active-filter',st==='ACTIVE');
       cardDone.classList.toggle('active-filter',st==='DONE');
       cardDelayed.classList.toggle('active-filter',st==='DELAYED');
       renderTable();
     };
     const resetFilters=()=>{activeRig='ALL';activeStatus='ALL';document.getElementById('q').value='';setStatusFilter('ALL');renderFilters();renderOverview();};
+
+    function onDispatchChange(){
+      if(isDispatch2027(eq_disp.value)&&eq_status.value!=='Delayed'){
+        eq_status.value='Target Achieved';
+      }
+    }
 
     function addFiveYears(dateStr){
       if(!dateStr)return '';
@@ -261,7 +287,7 @@
         renderFilters();renderTable();renderOverview();
       }catch(err){
         badge.textContent='Connection Error';badge.className='badge err';
-        tbody.innerHTML=`<tr><td colspan="11" style="color:#b91c1c">${esc(err.message)}</td></tr>`;
+        tbody.innerHTML=`<tr><td colspan="12" style="color:#b91c1c">${esc(err.message)}</td></tr>`;
       }
     }
 
@@ -274,16 +300,19 @@
     function renderSummary(baseRows){
       const uniqueRows=uniqueEquipment(baseRows);
       const total=uniqueRows.length;
-      const active=uniqueRows.filter(x=>x.target_2027_status==='In Progress'||x.target_2027_status==='Scheduled 2027').length;
-      const done=uniqueRows.filter(x=>x.target_2027_status==='Target Achieved').length;
-      const delayed=uniqueRows.filter(x=>x.target_2027_status==='Delayed').length;
+      const valid=uniqueRows.filter(isValid5Y).length;
+      const done=uniqueRows.filter(isAchieved2027).length;
+      const delayed=uniqueRows.filter(x=>!isAchieved2027(x)&&x.target_2027_status==='Delayed').length;
+      const active=uniqueRows.filter(x=>!isAchieved2027(x)&&x.target_2027_status!=='Delayed').length;
       const pct=n=>total?Math.round((n/total)*100):0;
 
       sumTotal.textContent=total;
+      sumValid.innerHTML=`${valid} <span style="font-size:13px;color:#0d9488">(${pct(valid)}%)</span>`;
       sumActive.innerHTML=`${active} <span style="font-size:13px;color:#2563eb">(${pct(active)}%)</span>`;
       sumDone.innerHTML=`${done} <span style="font-size:13px;color:#16a34a">(${pct(done)}%)</span>`;
       sumDelayed.innerHTML=`${delayed} <span style="font-size:13px;color:#dc2626">(${pct(delayed)}%)</span>`;
 
+      barValid.style.width=pct(valid)+'%';
       barActive.style.width=pct(active)+'%';
       barDone.style.width=pct(done)+'%';
       barDelayed.style.width=pct(delayed)+'%';
@@ -291,33 +320,37 @@
 
     function renderTable(){
       const q=(document.getElementById('q').value||'').toLowerCase();
-      const baseRows=eqs.filter(x=>(activeRig==='ALL'||x.rig_name===activeRig)&&(!q||`${x.rig_name} ${x.equipment_name} ${x.serial_number||''} ${x.asset_tag||''} ${x.invoice_number||''} ${x.target_2027_status}`.toLowerCase().includes(q)));
+      const baseRows=eqs.filter(x=>(activeRig==='ALL'||x.rig_name===activeRig)&&(!q||`${x.rig_name} ${x.equipment_name} ${x.serial_number||''} ${x.asset_tag||''} ${x.invoice_number||''} ${x.dispatched_to_yard_date||''} ${x.target_2027_status}`.toLowerCase().includes(q)));
       renderSummary(baseRows);
 
       const rows=baseRows.filter(x=>{
-        if(activeStatus==='ACTIVE')return x.target_2027_status==='In Progress'||x.target_2027_status==='Scheduled 2027';
-        if(activeStatus==='DONE')return x.target_2027_status==='Target Achieved';
-        if(activeStatus==='DELAYED')return x.target_2027_status==='Delayed';
+        if(activeStatus==='VALID')return isValid5Y(x);
+        if(activeStatus==='ACTIVE')return !isAchieved2027(x)&&x.target_2027_status!=='Delayed';
+        if(activeStatus==='DONE')return isAchieved2027(x);
+        if(activeStatus==='DELAYED')return !isAchieved2027(x)&&x.target_2027_status==='Delayed';
         return true;
       });
 
       tbody.innerHTML=rows.length?rows.map(x=>{
-        const due=x.overhaul_due_date||addFiveYears(x.last_overhaul_date);
+        const due=getDueDate(x);
         const al=overhaulAlert(due);
+        const achieved=isAchieved2027(x);
+        const statusLabel=achieved?'Target Achieved (2027)':(x.target_2027_status||'Scheduled 2027');
         return `<tr>
           <td><b>${esc(x.rig_name)}</b><div style="font-size:10px;color:#64748b">${esc(x.location_type||'')}</div></td>
           <td><b>${esc(x.equipment_name)}</b></td>
           <td>${esc(x.serial_number||'—')}</td>
           <td>${esc(x.asset_tag||'—')}</td>
           <td>${esc(x.invoice_number||'—')}</td>
+          <td>${x.dispatched_to_yard_date?`<b>${esc(x.dispatched_to_yard_date)}</b>`:'—'}</td>
           <td>${esc(x.last_overhaul_date||'—')}</td>
           <td><b>${esc(due||'—')}</b></td>
           <td>${al.cls?`<span class="${al.cls}">${esc(al.label)}</span>`:'—'}</td>
-          <td>${esc(x.target_2027_status)}</td>
+          <td>${achieved?`<span class="pill pill-ok">${esc(statusLabel)}</span>`:esc(statusLabel)}</td>
           <td>${money(x.cost_amount)}</td>
           <td style="white-space:nowrap"><button class="chip" onclick="editEq('${esc(x.id)}')">Edit</button> <button class="chip" onclick="delEq('${esc(x.id)}')">Del</button></td>
         </tr>`;
-      }).join(''):`<tr><td colspan="11" style="text-align:center;color:#64748b">No equipment records match this filter.</td></tr>`;
+      }).join(''):`<tr><td colspan="12" style="text-align:center;color:#64748b">No equipment records match this filter.</td></tr>`;
     }
 
     function editEq(id){
@@ -336,14 +369,14 @@
       eq_ovh.value=x.last_overhaul_date||'';
       previewDue();
       eq_cost.value=x.cost_amount||0;
-      eq_status.value=x.target_2027_status||'Scheduled 2027';
+      eq_status.value=isDispatch2027(x.dispatched_to_yard_date)&&x.target_2027_status!=='Delayed'?'Target Achieved':(x.target_2027_status||'Scheduled 2027');
       document.getElementById('eqM').classList.add('open');
     }
 
     function renderOverview(){
       const scopeEqs=activeRig==='ALL'?eqs:eqs.filter(x=>x.rig_name===activeRig);
       const uniqueScope=uniqueEquipment(scopeEqs);
-      const done=uniqueScope.filter(x=>x.target_2027_status==='Target Achieved').length;
+      const done=uniqueScope.filter(isAchieved2027).length;
       const tot=Math.max(1,target.total_target_units||25);
       tTxt.textContent=`${done} / ${tot}`;
       tBar.style.width=Math.min(100,Math.round(done/tot*100))+'%';
@@ -361,7 +394,7 @@
       let due3m=0,exp=0;
       const now=Date.now(),in90=now+90*86400000;
       uniqueScope.forEach(x=>{
-        const due=x.overhaul_due_date||addFiveYears(x.last_overhaul_date);
+        const due=getDueDate(x);
         if(!due)return;
         const t=new Date(due+'T00:00:00').getTime();
         if(t<now)exp++;else if(t<=in90)due3m++;
@@ -383,6 +416,8 @@
       if(btn){btn.disabled=true;btn.textContent='Saving...';}
       try{
         const ovh=eq_ovh.value||null;
+        const disp=eq_disp.value||null;
+        const finalStatus=isDispatch2027(disp)&&eq_status.value!=='Delayed'?'Target Achieved':eq_status.value;
         const p={
           equipment_name:eq_name.value.trim(),
           rig_name:eq_rig.value,
@@ -391,11 +426,11 @@
           asset_tag:eq_asset.value.trim()||null,
           invoice_number:eq_invoice.value.trim()||null,
           project_start_date:eq_start.value||null,
-          dispatched_to_yard_date:eq_disp.value||null,
+          dispatched_to_yard_date:disp,
           received_date:eq_recv.value||null,
           last_overhaul_date:ovh,
           cost_amount:Number(eq_cost.value||0),
-          target_2027_status:eq_status.value
+          target_2027_status:finalStatus
         };
         const editingId=eq_id.value;
         if(editingId){
